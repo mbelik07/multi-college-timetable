@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Multi-College Timetable</title>
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --surface:#ffffff;
+    --text:#222;
+    --muted:#666;
+    --accent:#6c63ff;
+    --accent-2:#2db7d1;
+    --danger:#e74c3c;
+    --glass: rgba(255,255,255,0.6);
+    --sidebar-width:320px;
+    --header-height:64px;
+    --slot-height:48px;
+  }
+
+  /* TAFE theme variables */
+  .theme-tafe { --accent:#0052a3; --accent-2:#1b7a7e; --accent-3:#a6007e; --bg:#f5f6f8; --surface:#fff; }
+  .theme-picnic { --accent:#d4845c; --accent-2:#6b8e23; --accent-3:#f6d6c1; --bg:#fffaf6; --surface:#fff; }
+  .theme-ocean { --accent:#1f7bbf; --accent-2:#2ce5b7; --accent-3:#0e3b57; --bg:#f3fbff; --surface:#ffffff; }
+
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+  .app{display:flex;height:100vh;overflow:hidden}
+  header.app-header{height:var(--header-height);display:flex;align-items:center;gap:12px;padding:0 16px;background:linear-gradient(180deg,rgba(255,255,255,0.04),transparent);border-bottom:1px solid rgba(0,0,0,0.06);position:fixed;left:0;right:0;top:0;backdrop-filter: blur(4px);z-index:40}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+  .brand h1{font-size:18px;margin:0}
+  .menu-toggle{background:transparent;border:0;padding:8px;border-radius:8px;cursor:pointer}
+  .menu-toggle:focus{outline:2px solid rgba(0,0,0,0.12)}
+  .header-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .btn{background:var(--accent);color:white;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(0,0,0,0.06)}
+  .btn.small{padding:6px 8px;font-size:13px}
+  .theme-indicator{width:12px;height:12px;border-radius:50%;background:var(--accent-2);display:inline-block;box-shadow:0 0 0 4px rgba(0,0,0,0.03) inset}
+  main{flex:1;display:flex;margin-top:var(--header-height);overflow:hidden}
+  aside.sidebar{width:var(--sidebar-width);background:linear-gradient(180deg,var(--surface),#fff);border-right:1px solid rgba(0,0,0,0.06);padding:18px;box-sizing:border-box;transform:translateX(-400px);transition:transform .25s cubic-bezier(.2,.9,.2,1);position:fixed;left:0;top:var(--header-height);bottom:0;z-index:50;overflow:auto}
+  aside.sidebar.open{transform:translateX(0)}
+  .sidebar h3{margin:0 0 12px;font-size:14px;color:var(--muted)}
+  .sidebar .section{margin-bottom:16px}
+  .sidebar button.item{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px;border-radius:8px;border:0;background:transparent;text-align:left;cursor:pointer}
+  .sidebar .group{display:flex;flex-direction:column;gap:8px}
+  .sidebar .divider{height:1px;background:linear-gradient(90deg,transparent,rgba(0,0,0,0.04),transparent);margin:12px 0}
+  .content{flex:1;display:flex;flex-direction:column;padding:18px;gap:12px;overflow:auto}
+  .college-tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .college-tabs button.tab{padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:transparent;cursor:pointer}
+  .college-tabs button.tab.active{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff;border:0}
+  .view-area{flex:1;display:flex;flex-direction:column;gap:12px;min-height:200px;overflow:auto}
+  .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  /* timetable */
+  .timetable{display:flex;flex-direction:column;border-radius:12px;background:var(--surface);padding:12px;border:1px solid rgba(0,0,0,0.04);box-shadow:0 6px 20px rgba(0,0,0,0.04)}
+  .grid{display:grid;grid-template-columns:80px 1fr; gap:8px;align-items:start}
+  .times{display:flex;flex-direction:column;gap:8px;align-items:end;padding-right:8px}
+  .slot{height:var(--slot-height);display:flex;align-items:center;padding-right:8px;color:var(--muted);font-size:13px}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .day-column{background:linear-gradient(180deg,rgba(0,0,0,0.01),transparent);padding:6px;border-radius:8px;min-height:400px;box-sizing:border-box}
+  .day-header{font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .cells{display:flex;flex-direction:column;gap:8px}
+  .cell{height:var(--slot-height);border-radius:6px;background:transparent;border:1px dashed rgba(0,0,0,0.03);position:relative}
+  .cell.dropover{outline:3px dashed rgba(0,0,0,0.06)}
+  .session{position:absolute;left:6px;right:6px;border-radius:8px;padding:6px 8px;color:#fff;font-weight:600;cursor:grab;box-shadow:0 6px 14px rgba(0,0,0,0.12)}
+  .session .meta{font-size:12px;font-weight:500;opacity:0.95}
+  .session .small{font-size:12px;font-weight:400;opacity:0.9}
+  .empty-message{padding:30px;text-align:center;color:var(--muted)}
+
+  /* modals */
+  .modal-backdrop{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.35);display:none;align-items:center;justify-content:center;z-index:60}
+  .modal-backdrop.open{display:flex}
+  .modal{width:720px;max-width:96%;background:var(--surface);padding:16px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.18);max-height:90vh;overflow-y:auto}
+  .modal h2{margin:0 0 12px}
+  .form-row{display:flex;gap:8px;margin-bottom:8px}
+  .form-row .col{flex:1}
+  label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+  input[type=text],select,input[type=time],input[type=number],input[type=color]{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.08);box-sizing:border-box}
+  textarea{width:100%;min-height:80px;padding:8px;border:1px solid rgba(0,0,0,0.06);border-radius:8px;box-sizing:border-box}
+  .modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+  .inline-muted{font-size:13px;color:var(--muted)}
+
+  /* staff view */
+  .staff-list{display:flex;flex-direction:column;gap:8px}
+  .teacher-card{background:linear-gradient(90deg,rgba(0,0,0,0.02),transparent);padding:10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center}
+  .teacher-card .sessions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .badge{padding:4px 8px;border-radius:6px;background:rgba(0,0,0,0.06);font-size:12px}
+
+  /* dispute/log */
+  .log{display:flex;flex-direction:column;gap:8px}
+  .log-item{padding:10px;border-radius:8px;background:linear-gradient(180deg,#fff,rgba(255,0,0,0.02));border-left:4px solid var(--danger)}
+  /* tasks */
+  .task-list{display:flex;flex-direction:column;gap:8px}
+  .task{padding:10px;border-radius:8px;background:linear-gradient(180deg,rgba(0,0,0,0.02),transparent);display:flex;justify-content:space-between;align-items:center}
+  /* responsive */
+  @media(max-width:900px){
+    aside.sidebar{position:fixed;z-index:70}
+    .grid{grid-template-columns:60px 1fr}
+    .day-column{min-height:240px}
+  }
+</style>
+</head>
+<body class="theme-tafe">
+<div class="app" id="app">
+  <header class="app-header" role="banner">
+    <button class="menu-toggle" id="openMenuBtn" aria-label="Open Menu" title="Open Menu">☰</button>
+    <div class="brand">
+      <div class="logo">TT</div>
+      <div>
+        <h1>Multi-College Timetable</h1>
+        <div style="font-size:12px;color:var(--muted)">Manage colleges, sessions, teachers & more</div>
+      </div>
+    </div>
+    <div class="header-actions" role="toolbar" aria-label="Header actions">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="inline-muted">Theme</span>
+        <button class="btn ghost small" id="themeBtn">Change</button>
+      </div>
+      <button class="btn small" id="printBtn" title="Open Print View">Print / PDF</button>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar" aria-hidden="true">
+    <h3>Menu</h3>
+    <div class="section">
+      <div class="group">
+        <button class="item" data-action="manage-colleges">➕ Colleges <span class="inline-muted">Add/manage</span></button>
+        <button class="item" data-action="manage-semesters">📅 Semesters <span class="inline-muted">Manage terms</span></button>
+        <button class="item" data-action="manage-teachers">👩‍🏫 Teachers <span class="inline-muted">Add/edit</span></button>
+        <button class="item" data-action="manage-courses">🎓 Courses <span class="inline-muted">Add/edit</span></button>
+        <button class="item" data-action="manage-subjects">📚 Subjects <span class="inline-muted">Add/edit</span></button>
+        <button class="item" data-action="manage-tasks">📝 Tasks <span class="inline-muted">To-dos & notes</span></button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3>Views</h3>
+    <div class="section">
+      <div class="group">
+        <button class="item" data-view="timetable">🗓️ Timetable View <span class="inline-muted">Main</span></button>
+        <button class="item" data-view="staff-summary">👥 Staff Summary <span class="inline-muted">By teacher</span></button>
+        <button class="item" data-view="disputes">⚠️ Dispute Log <span class="inline-muted">Conflicts</span></button>
+        <button class="item" data-action="print-courses">🖨️ Course Print <span class="inline-muted">Print view</span></button>
+        <button class="item" data-action="print-teachers">🖨️ Teacher Print <span class="inline-muted">Print view</span></button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3>Themes</h3>
+    <div class="section">
+      <div class="group">
+        <button class="item" data-theme="tafe">🏢 TAFE</button>
+        <button class="item" data-theme="picnic">🧺 Sunday Picnic</button>
+        <button class="item" data-theme="ocean">🌊 Ocean Breeze</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3>Data</h3>
+    <div class="section">
+      <div class="group">
+        <button class="item" data-action="export-data">💾 Export Data</button>
+        <label style="display:block">
+          <button class="item" id="importBtn" data-action="import-data">📂 Import Data</button>
+          <input type="file" id="importFile" accept=".json" style="display:none">
+        </label>
+        <button class="item" data-action="load-sample">⚡ Load Sample Data</button>
+        <button class="item" data-action="clear-all">🗑️ Clear All</button>
+      </div>
+    </div>
+
+    <div style="margin-top:24px;color:var(--muted);font-size:13px">
+      <div><strong>Tip:</strong> Use the top tabs to switch colleges.</div>
+      <div style="margin-top:8px">Data is saved in your browser (localStorage).</div>
+    </div>
+  </aside>
+
+  <main class="content" id="main">
+    <div>
+      <div class="controls" style="justify-content:space-between;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="college-tabs" id="collegeTabs" role="tablist" aria-label="Colleges"></div>
+          <button class="btn small" id="addCollegeBtn">+ Add College</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn ghost small" id="addSessionBtn">+ Add Session</button>
+          <button class="btn ghost small" id="toggleGridBtn">Toggle Grid</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="view-area" id="viewArea">
+      <!-- dynamic content here -->
+    </div>
+
+  </main>
+
+  <!-- Modals -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" id="modalWindow">
+      <!-- dynamic modal content -->
+    </div>
+  </div>
+
+  <!-- Hidden templates / helpers -->
+  <template id="timetableTemplate">
+    <div class="timetable">
+      <div class="grid">
+        <div class="times" id="timesColumn"></div>
+        <div class="days" id="daysColumns"></div>
+      </div>
+    </div>
+  </template>
+
+  <input type="color" id="colorPicker" style="position:fixed;left:-9999px">
+</div>
+
+<script>
+(function(){
+  // Basic app state + storage
+  const STORAGE_KEY = 'tt_multi_college_v1';
+  const defaultState = {
+    colleges: [], // {id,name,color}
+    activeCollegeId: null,
+    semesters: [{id:1,name:'Semester 1 2025'}],
+    teachers: [], // {id,name}
+    courses: [], // {id,name,code}
+    subjects: [], // {id,name,courseId}
+    sessions: [], // {id,collegeId,courseId,subjectId,teacherId,day,start,duration,title,color}
+    tasks: [],
+    theme: 'tafe'
+  };
+
+  let state = loadState();
+
+  // Helpers
+  function uid(prefix='id'){return prefix+'_'+Math.random().toString(36).slice(2,9);}
+  function saveState(){localStorage.setItem(STORAGE_KEY, JSON.stringify(state));renderUI();}
+  function loadState(){try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY)); return Object.assign({}, defaultState, s);}catch(e){return JSON.parse(JSON.stringify(defaultState));}}
+  function find(arr,id){return arr.find(x=>x.id===id)}
+  function fmtTime(mins){
+    const h=Math.floor(mins/60); const m=mins%60; return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`
+  }
+  function parseTime(t){ // "08:30" -> minutes
+    if(!t) return 0;
+    const [hh,mm]=t.split(':').map(Number); return hh*60 + mm;
+  }
+
+  // Elements
+  const sidebar = document.getElementById('sidebar');
+  const openMenuBtn = document.getElementById('openMenuBtn');
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const modalWindow = document.getElementById('modalWindow');
+  const collegeTabs = document.getElementById('collegeTabs');
+  const viewArea = document.getElementById('viewArea');
+  const themeBtn = document.getElementById('themeBtn');
+  const printBtn = document.getElementById('printBtn');
+  const addCollegeBtn = document.getElementById('addCollegeBtn');
+  const addSessionBtn = document.getElementById('addSessionBtn');
+  const importFile = document.getElementById('importFile');
+  const importBtn = document.getElementById('importBtn');
+
+  // UI Events wiring
+  openMenuBtn.addEventListener('click', toggleSidebar);
+  document.querySelectorAll('.sidebar .item').forEach(btn=>{
+    btn.addEventListener('click', e=>{ handleSidebarAction(btn.dataset.action||'', btn.dataset.view||'', btn.dataset.theme||'') });
+  });
+  document.querySelectorAll('.sidebar [data-theme]').forEach(t=>t.addEventListener('click', ()=>applyTheme(t.dataset.theme)));
+  document.getElementById('addCollegeBtn').addEventListener('click', ()=>openManageColleges());
+  document.getElementById('addSessionBtn').addEventListener('click', ()=>openSessionModal());
+  document.getElementById('toggleGridBtn').addEventListener('click', ()=>{document.querySelectorAll('.cell').forEach(c=>c.classList.toggle('dropover'))});
+  themeBtn.addEventListener('click', openThemeChooser);
+  printBtn.addEventListener('click', ()=>openPrintWindow());
+  importFile.addEventListener('change', handleImportFile);
+  importBtn.addEventListener('click', ()=>importFile.click());
+  window.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+
+  // Initialize
+  ensureAtLeastOneCollege();
+  applyTheme(state.theme);
+  renderUI();
+
+  // Sidebar toggling
+  function toggleSidebar(){
+    const open = sidebar.classList.toggle('open');
+    sidebar.setAttribute('aria-hidden', !open);
+  }
+
+  function handleSidebarAction(action, view, theme){
+    toggleSidebar(); // close
+    if(action==='manage-colleges') return openManageColleges();
+    if(action==='manage-semesters') return openManageSemesters();
+    if(action==='manage-teachers') return openManageTeachers();
+    if(action==='manage-courses') return openManageCourses();
+    if(action==='manage-subjects') return openManageSubjects();
+    if(action==='manage-tasks') return openManageTasks();
+    if(action==='export-data') return exportData();
+    if(action==='import-data') return importFile.click();
+    if(action==='load-sample') return loadSampleData();
+    if(action==='clear-all') return clearAll();
+    if(action==='print-courses') return openPrintWindow('courses');
+    if(action==='print-teachers') return openPrintWindow('teachers');
+    if(view==='timetable') return showTimetable();
+    if(view==='staff-summary') return showStaffSummary();
+    if(view==='disputes') return showDisputes();
+    if(theme) return applyTheme(theme);
+  }
+
+  // Theme
+  function applyTheme(name){
+    state.theme = name;
+    saveState();
+    document.body.classList.remove('theme-tafe','theme-picnic','theme-ocean');
+    if(name==='tafe') document.body.classList.add('theme-tafe');
+    if(name==='picnic') document.body.classList.add('theme-picnic');
+    if(name==='ocean') document.body.classList.add('theme-ocean');
+  }
+
+  function openThemeChooser(){
+    openModal(`<h2>Choose Theme</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="theme_tafe">TAFE</button>
+        <button class="btn" id="theme_picnic">Sunday Picnic</button>
+        <button class="btn" id="theme_ocean">Ocean Breeze</button>
+      </div>
+    `, ()=>{
+      document.getElementById('theme_tafe').addEventListener('click', ()=>{applyTheme('tafe'); closeModal();});
+      document.getElementById('theme_picnic').addEventListener('click', ()=>{applyTheme('picnic'); closeModal();});
+      document.getElementById('theme_ocean').addEventListener('click', ()=>{applyTheme('ocean'); closeModal();});
+    });
+  }
+
+  // Ensure at least one college exists
+  function ensureAtLeastOneCollege(){
+    if(!state.colleges || state.colleges.length===0){
+      const id = uid('college');
+      state.colleges = [{id, name:'Default College', color:'#6c63ff'}];
+      state.activeCollegeId = id;
+      saveState();
+    }else{
+      if(!state.activeCollegeId) state.activeCollegeId = state.colleges[0].id;
+    }
+  }
+
+  // Rendering UI
+  function renderUI(){
+    renderCollegeTabs();
+    const activeView = viewArea.dataset.view || 'timetable';
+    if(activeView === 'staff-summary') showStaffSummary();
+    else if(activeView === 'disputes') showDisputes();
+    else showTimetable();
+    renderTasksIndicator();
+  }
+
+  function renderCollegeTabs(){
+    collegeTabs.innerHTML='';
+    state.colleges.forEach(col=>{
+      const container = document.createElement('div');
+      container.style.display='inline-flex'; container.style.alignItems='center';
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (col.id===state.activeCollegeId ? ' active':'');
+      btn.textContent = col.name;
+      btn.title = col.name;
+      btn.onclick = ()=>{ state.activeCollegeId = col.id; saveState(); };
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '✕';
+      delBtn.style.marginLeft='6px'; delBtn.title='Delete college';
+      delBtn.style.border='0'; delBtn.style.background='transparent'; delBtn.style.cursor='pointer';
+      delBtn.onclick = (e)=>{ e.stopPropagation(); if(!confirm('Delete college "'+col.name+'" ?')) return; state.colleges = state.colleges.filter(c=>c.id!==col.id); state.sessions = state.sessions.filter(s=>s.collegeId!==col.id); if(state.activeCollegeId===col.id) state.activeCollegeId = state.colleges[0]?state.colleges[0].id:null; saveState();};
+      container.appendChild(btn);
+      container.appendChild(delBtn);
+      collegeTabs.appendChild(container);
+    });
+    // add "all colleges" master view button
+    const master = document.createElement('button');
+    master.className='tab' + (state.activeCollegeId === 'all' ? ' active':'');
+    master.textContent = 'All Colleges';
+    master.onclick = ()=>{ state.activeCollegeId = 'all'; saveState(); };
+    collegeTabs.appendChild(master);
+  }
+
+  // Modals utilities
+  function openModal(html, afterOpen){
+    modalWindow.innerHTML = html + `<div class="modal-footer"><button class="btn ghost small" id="modalClose">Close</button></div>`;
+    modalBackdrop.classList.add('open');
+    modalBackdrop.setAttribute('aria-hidden','false');
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    if(afterOpen) afterOpen();
+  }
+  function closeModal(){ modalBackdrop.classList.remove('open'); modalBackdrop.setAttribute('aria-hidden','true'); modalWindow.innerHTML=''; renderUI(); }
+
+  // Manage Colleges
+  function openManageColleges(){
+    const html = `<h2>Manage Colleges</h2>
+      <div id="collegeList"></div>
+      <hr />
+      <h3>Add / Edit College</h3>
+      <div class="form-row">
+        <div class="col"><label>Name</label><input type="text" id="colName"></div>
+        <div style="width:140px;"><label>Color</label><input type="color" id="colColor" value="#6c63ff"></div>
+      </div>
+    `;
+    openModal(html, ()=>{
+      const list = document.getElementById('collegeList');
+      function render(){
+        list.innerHTML = '';
+        state.colleges.forEach(c=>{
+          const div = document.createElement('div');
+          div.style.display='flex'; div.style.justifyContent='space-between'; div.style.alignItems='center'; div.style.padding='8px 0';
+          const left = document.createElement('div');
+          left.style.display='flex'; left.style.gap='8px'; left.style.alignItems='center';
+          const sw = document.createElement('div'); sw.style.width='16px'; sw.style.height='16px'; sw.style.borderRadius='6px'; sw.style.background=c.color || '#6c63ff';
+          const nm = document.createElement('div'); nm.textContent=c.name;
+          left.appendChild(sw); left.appendChild(nm);
+          const actions = document.createElement('div');
+          const sel = document.createElement('button'); sel.textContent='Select'; sel.className='btn small ghost'; sel.onclick=()=>{ state.activeCollegeId=c.id; saveState(); closeModal();};
+          const edit = document.createElement('button'); edit.textContent='Edit'; edit.className='btn small ghost'; edit.style.marginLeft='6px'; edit.onclick=()=>{
+            document.getElementById('colName').value=c.name;
+            document.getElementById('colColor').value=c.color||'#6c63ff';
+            saveBtn.onclick = ()=>{
+              c.name = document.getElementById('colName').value.trim()||c.name;
+              c.color = document.getElementById('colColor').value;
+              saveState(); render();
+            };
+          };
+          actions.appendChild(sel); actions.appendChild(edit);
+          div.appendChild(left); div.appendChild(actions);
+          list.appendChild(div);
+        });
+      }
+      render();
+
+      const saveBtn = document.createElement('button');
+      saveBtn.className='btn'; saveBtn.textContent='Add College';
+      saveBtn.onclick = ()=>{
+        const name = document.getElementById('colName').value.trim();
+        const color = document.getElementById('colColor').value || '#6c63ff';
+        if(!name){ alert('Enter a name'); return; }
+        const id = uid('college');
+        state.colleges.push({id,name,color});
+        state.activeCollegeId = id;
+        saveState();
+        closeModal();
+      };
+      modalWindow.querySelector('.modal-footer').prepend(saveBtn);
+    });
+  }
+
+  // Manage Semesters
+  function openManageSemesters(){
+    openModal(`<h2>Manage Semesters</h2><div id="semList"></div><div style="margin-top:8px"><input id="semesterName" placeholder="Semester name"><button class="btn small" id="addSemester">Add</button></div>`, ()=>{
+      const sl = document.getElementById('semList');
+      function render(){
+        sl.innerHTML = '';
+        state.semesters.forEach(s=>{
+          const row = document.createElement('div');
+          row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center'; row.style.padding='6px 0';
+          row.innerHTML = `<div>${s.name}</div><div><button class="btn small ghost" data-id="${s.id}">Delete</button></div>`;
+          sl.appendChild(row);
+        });
+        sl.querySelectorAll('button[data-id]').forEach(b=>{
+          b.addEventListener('click', ()=>{
+            const id=b.dataset.id;
+            if(!confirm('Delete semester?')) return;
+            state.semesters = state.semesters.filter(x=>x.id!==id); saveState();
+          });
+        });
+      }
+      render();
+      document.getElementById('addSemester').addEventListener('click', ()=>{
+        const name = document.getElementById('semesterName').value.trim();
+        if(!name) return alert('Enter name');
+        state.semesters.push({id:uid('sem'),name}); saveState(); closeModal();
+      });
+    });
+  }
+
+  // Manage Teachers
+  function openManageTeachers(){
+    openModal(`<h2>Manage Teachers</h2><div id="teacherList"></div><hr /><div class="form-row"><div class="col"><label>Name</label><input id="teacherName" type="text"></div></div>`, ()=>{
+      const el = document.getElementById('teacherList');
+      function render(){
+        el.innerHTML='';
+        state.teachers.forEach(t=>{
+          const d=document.createElement('div');
+          d.style.display='flex';d.style.justifyContent='space-between';d.style.alignItems='center';d.style.padding='6px 0';
+          d.innerHTML=`<div>${t.name}</div><div><button class="btn small ghost" data-id="${t.id}">Delete</button></div>`;
+          el.appendChild(d);
+        });
+        el.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click', ()=>{
+          const id=b.dataset.id;
+          if(!confirm('Delete teacher?')) return;
+          state.teachers = state.teachers.filter(x=>x.id!==id);
+          state.sessions = state.sessions.filter(s=>s.teacherId!==id); saveState();
+        }));
+      }
+      render();
+      document.getElementById('teacherName').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ addTeacher(); }});
+      const addTeacher = ()=>{ const name=document.getElementById('teacherName').value.trim(); if(!name) return alert('Enter name'); state.teachers.push({id:uid('t'),name}); saveState(); closeModal();};
+      const submitBtn = document.createElement('button'); submitBtn.className='btn'; submitBtn.textContent='Add Teacher'; submitBtn.onclick = addTeacher;
+      modalWindow.querySelector('.modal-footer').prepend(submitBtn);
+    });
+  }
+
+  // Manage Courses
+  function openManageCourses(){
+    openModal(`<h2>Manage Courses</h2><div id="courseList"></div><hr /><div class="form-row"><div class="col"><label>Name</label><input id="courseName" type="text"></div><div class="col"><label>Code</label><input id="courseCode"></div></div>`, ()=>{
+      const el = document.getElementById('courseList');
+      function render(){
+        el.innerHTML='';
+        state.courses.forEach(c=>{
+          const d=document.createElement('div');
+          d.style.display='flex';d.style.justifyContent='space-between';d.style.alignItems='center';d.style.padding='6px 0';
+          d.innerHTML=`<div><strong>${c.name}</strong> <span class="inline-muted">(${c.code})</span></div><div><button class="btn small ghost" data-id="${c.id}">Delete</button></div>`;
+          el.appendChild(d);
+        });
+        el.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click', ()=>{
+          const id=b.dataset.id;
+          if(!confirm('Delete course?')) return;
+          state.courses = state.courses.filter(x=>x.id!==id);
+          state.subjects = state.subjects.filter(s=>s.courseId!==id);
+          state.sessions = state.sessions.filter(s=>s.courseId!==id);
+          saveState();
+        }));
+      }
+      render();
+      document.getElementById('courseName').addEventListener('keydown',(e)=>{if(e.key==='Enter'){ addCourse(); }});
+      const addCourse = ()=>{ const name=document.getElementById('courseName').value.trim(); const code=document.getElementById('courseCode').value.trim(); if(!name) return alert('Enter name'); state.courses.push({id:uid('c'),name,code}); saveState(); closeModal();};
+      const submitBtn = document.createElement('button'); submitBtn.className='btn'; submitBtn.textContent='Add Course'; submitBtn.onclick = addCourse;
+      modalWindow.querySelector('.modal-footer').prepend(submitBtn);
+    });
+  }
+
+  // Manage Subjects
+  function openManageSubjects(){
+    openModal(`<h2>Manage Subjects</h2><div id="subjectList"></div><hr /><div class="form-row"><div class="col"><label>Subject Name</label><input id="subjectName" type="text"></div><div class="col"><label>Course</label><select id="subjectCourse"></select></div></div>`, ()=>{
+      const el=document.getElementById('subjectList');
+      const select=document.getElementById('subjectCourse');
+      function render(){
+        select.innerHTML='';
+        state.courses.forEach(c=>{const o=document.createElement('option'); o.value=c.id; o.textContent=c.name; select.appendChild(o);});
+        el.innerHTML='';
+        state.subjects.forEach(s=>{
+          const courseName = (state.courses.find(c=>c.id===s.courseId)||{name:'(deleted)'}).name;
+          const d=document.createElement('div');
+          d.style.display='flex';d.style.justifyContent='space-between';d.style.alignItems='center';d.style.padding='6px 0';
+          d.innerHTML=`<div>${s.name} <span class="inline-muted">(${courseName})</span></div><div><button class="btn small ghost" data-id="${s.id}">Delete</button></div>`;
+          el.appendChild(d);
+        });
+        el.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click', ()=>{ const id=b.dataset.id; if(!confirm('Delete subject?')) return; state.subjects=state.subjects.filter(x=>x.id!==id); state.sessions=state.sessions.filter(s=>s.subjectId!==id); saveState(); }));
+      }
+      render();
+      document.getElementById('subjectName').addEventListener('keydown',(e)=>{if(e.key==='Enter'){ add(); }});
+      const add = ()=>{ const name=document.getElementById('subjectName').value.trim(); const courseId=document.getElementById('subjectCourse').value; if(!name) return alert('Enter name'); state.subjects.push({id:uid('sub'),name,courseId}); saveState(); closeModal(); };
+      const btn = document.createElement('button'); btn.className='btn'; btn.textContent='Add Subject'; btn.onclick=add; modalWindow.querySelector('.modal-footer').prepend(btn);
+    });
+  }
+
+  // Manage Tasks
+  function openManageTasks(){
+    openModal(`<h2>Manage Tasks</h2><div id="taskList"></div><hr /><div class="form-row"><div class="col"><label>Task</label><input id="taskText"></div></div>`, ()=>{
+      const el=document.getElementById('taskList');
+      function render(){
+        el.innerHTML='';
+        state.tasks.forEach(t=>{
+          const d=document.createElement('div'); d.className='task';
+          d.innerHTML = `<div>${t.text}</div><div><button class="btn small ghost" data-id="${t.id}">Delete</button></div>`;
+          el.appendChild(d);
+        });
+        el.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click', ()=>{ const id=b.dataset.id; state.tasks = state.tasks.filter(x=>x.id!==id); saveState(); render(); }));
+      }
+      render();
+      document.getElementById('taskText').addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ addTask(); }});
+      const addTask = ()=>{ const text=document.getElementById('taskText').value.trim(); if(!text) return alert('Enter text'); state.tasks.push({id:uid('task'),text}); saveState(); closeModal();};
+      const btn = document.createElement('button'); btn.className='btn'; btn.textContent='Add Task'; btn.onclick=addTask; modalWindow.querySelector('.modal-footer').prepend(btn);
+    });
+  }
+
+  // Sessions modal (add/edit)
+  function openSessionModal(session){
+    const edit = !!session;
+    const title = edit ? 'Edit Session' : 'Add Session';
+    const html = `<h2>${title}</h2>
+    <div class="form-row">
+      <div class="col">
+        <label>Title</label>
+        <input id="sessTitle" type="text" value="${session?escapeHtml(session.title):''}">
+      </div>
+      <div style="width:180px">
+        <label>College</label>
+        <select id="sessCollege"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="col">
+        <label>Course</label>
+        <select id="sessCourse"></select>
+      </div>
+      <div class="col">
+        <label>Subject</label>
+        <select id="sessSubject"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="col">
+        <label>Teacher</label>
+        <select id="sessTeacher"></select>
+      </div>
+      <div style="width:140px">
+        <label>Day</label>
+        <select id="sessDay">
+          <option value="Mon">Mon</option><option value="Tue">Tue</option><option value="Wed">Wed</option><option value="Thu">Thu</option><option value="Fri">Fri</option><option value="Sat">Sat</option><option value="Sun">Sun</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div style="width:160px"><label>Start</label><input id="sessStart" type="time"></div>
+      <div style="width:140px"><label>Duration (mins)</label><input id="sessDuration" type="number" value="60"></div>
+      <div style="width:120px"><label>Color</label><input id="sessColor" type="color" value="#6c63ff"></div>
+    </div>
+    <div><label>Notes</label><textarea id="sessNotes"></textarea></div>
+    `;
+    openModal(html, ()=>{
+      const selCollege = document.getElementById('sessCollege');
+      const selCourse = document.getElementById('sessCourse');
+      const selSubject = document.getElementById('sessSubject');
+      const selTeacher = document.getElementById('sessTeacher');
+
+      function fillSelects(){
+        selCollege.innerHTML=''; state.colleges.forEach(c=>{const o=document.createElement('option'); o.value=c.id; o.textContent=c.name; selCollege.appendChild(o);});
+        selCourse.innerHTML=''; state.courses.forEach(c=>{const o=document.createElement('option'); o.value=c.id; o.textContent=c.name; selCourse.appendChild(o);});
+        selSubject.innerHTML=''; state.subjects.forEach(s=>{const o=document.createElement('option'); o.value=s.id; o.textContent=s.name; selSubject.appendChild(o);});
+        selTeacher.innerHTML=''; state.teachers.forEach(t=>{const o=document.createElement('option'); o.value=t.id; o.textContent=t.name; selTeacher.appendChild(o);});
+      }
+      fillSelects();
+      if(edit){
+        document.getElementById('sessTitle').value = session.title;
+        selCollege.value = session.collegeId;
+        selCourse.value = session.courseId || '';
+        selSubject.value = session.subjectId || '';
+        selTeacher.value = session.teacherId || '';
+        document.getElementById('sessDay').value = session.day;
+        document.getElementById('sessStart').value = fmtTime(session.start);
+        document.getElementById('sessDuration').value = session.duration;
+        document.getElementById('sessColor').value = session.color || '#6c63ff';
+        document.getElementById('sessNotes').value = session.notes || '';
+      } else {
+        selCollege.value = state.activeCollegeId && state.activeCollegeId!=='all' ? state.activeCollegeId : (state.colleges[0]?state.colleges[0].id:'');
+        document.getElementById('sessStart').value = '09:00';
+      }
+      // save action
+      const saveBtn = document.createElement('button'); saveBtn.className='btn'; saveBtn.textContent = edit ? 'Save' : 'Add Session';
+      saveBtn.onclick = ()=>{
+        const title = document.getElementById('sessTitle').value.trim() || 'Session';
+        const collegeId = selCollege.value;
+        const courseId = selCourse.value || null;
+        const subjectId = selSubject.value || null;
+        const teacherId = selTeacher.value || null;
+        const day = document.getElementById('sessDay').value;
+        const start = parseTime(document.getElementById('sessStart').value);
+        const duration = Number(document.getElementById('sessDuration').value) || 60;
+        const color = document.getElementById('sessColor').value;
+        const notes = document.getElementById('sessNotes').value;
+        if(edit){
+          const s = state.sessions.find(x=>x.id===session.id);
+          if(!s) return alert('Session not found');
+          Object.assign(s,{title,collegeId,courseId,subjectId,teacherId,day,start,duration,color,notes});
+        } else {
+          const id = uid('sess');
+          state.sessions.push({id,title,collegeId,courseId,subjectId,teacherId,day,start,duration,color,notes});
+        }
+        saveState(); closeModal();
+      };
+      modalWindow.querySelector('.modal-footer').prepend(saveBtn);
+    });
+  }
+
+  // Render timetable
+  function showTimetable(){
+    viewArea.dataset.view = 'timetable';
+    viewArea.innerHTML = '';
+    const tpl = document.getElementById('timetableTemplate').content.cloneNode(true);
+    viewArea.appendChild(tpl);
+    const timesColumn = document.getElementById('timesColumn');
+    const daysColumns = document.getElementById('daysColumns');
+    const start = 8*60;
+    const end = 18*60;
+    const step = 30;
+    timesColumn.innerHTML = '';
+    for(let t=start;t<end;t+=step){
+      const div=document.createElement('div'); div.className='slot'; div.textContent = fmtTime(t); timesColumn.appendChild(div);
+    }
+    const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    daysColumns.innerHTML='';
+    days.forEach(day=>{
+      const col = document.createElement('div'); col.className='day-column';
+      const header = document.createElement('div'); header.className='day-header'; header.innerHTML = `<div>${day}</div><div class="inline-muted">Times</div>`;
+      const cells = document.createElement('div'); cells.className='cells';
+      for(let t=start;t<end;t+=step){
+        const cell = document.createElement('div'); cell.className='cell'; cell.dataset.day=day; cell.dataset.start=t;
+        cell.addEventListener('dragover', e=>{ e.preventDefault(); cell.classList.add('dropover'); });
+        cell.addEventListener('dragleave', e=>{ cell.classList.remove('dropover'); });
+        cell.addEventListener('drop', e=>{
+          e.preventDefault(); cell.classList.remove('dropover');
+          const id = e.dataTransfer.getData('text/plain');
+          const s = state.sessions.find(x=>x.id===id);
+          if(!s) return;
+          s.day = cell.dataset.day;
+          s.start = Number(cell.dataset.start);
+          saveState();
+        });
+        cells.appendChild(cell);
+      }
+      col.appendChild(header); col.appendChild(cells);
+      daysColumns.appendChild(col);
+    });
+
+    renderSessionsOnGrid();
+
+    function renderSessionsOnGrid(){
+      document.querySelectorAll('.cell .session').forEach(n=>n.remove());
+      const sessionsToShow = state.sessions.filter(s => state.activeCollegeId === 'all' ? true : s.collegeId===state.activeCollegeId);
+      sessionsToShow.forEach(s=>{
+        const col = document.querySelector(`.cell[data-day="${s.day}"][data-start="${s.start}"]`);
+        if(!col) return;
+        const div = document.createElement('div'); div.className='session'; div.draggable=true;
+        div.style.background = s.color || (find(state.colleges,s.collegeId)||{color:'var(--accent)'}).color;
+        div.style.top='2px'; div.style.bottom='2px';
+        div.style.height = Math.max(28, (s.duration/30) * (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--slot-height'))||48) - 6) + 'px';
+        div.dataset.id = s.id;
+        div.innerHTML = `<div class="meta">${escapeHtml(s.title)}</div><div class="small">${(find(state.teachers,s.teacherId)||{name:'No teacher'}).name} · ${fmtTime(s.start)} (${s.duration}m)</div>`;
+        div.addEventListener('dragstart', e=>{ e.dataTransfer.setData('text/plain', s.id); });
+        div.addEventListener('dblclick', ()=>openSessionModal(s));
+        div.addEventListener('contextmenu', e=>{ e.preventDefault(); if(confirm('Delete session?')){ state.sessions = state.sessions.filter(x=>x.id!==s.id); saveState(); }});
+        col.appendChild(div);
+      });
+    }
+
+    document.querySelectorAll('.cell').forEach(cell=>{
+      cell.addEventListener('dblclick', ()=>{
+        const day = cell.dataset.day;
+        const start = cell.dataset.start;
+        openSessionModal({day, start});
+      });
+    });
+
+    const legend = document.createElement('div'); legend.style.display='flex'; legend.style.justifyContent='space-between'; legend.style.marginTop='10px';
+    const left = document.createElement('div');
+    left.innerHTML = `<div class="inline-muted">Showing ${state.activeCollegeId==='all'?'All Colleges':(find(state.colleges,state.activeCollegeId)||{name:'(none)'}).name}</div>`;
+    const right = document.createElement('div');
+    right.innerHTML = `<button class="btn ghost small" id="exportViewJson">Export View</button> <button class="btn ghost small" id="detectConflicts">Detect Conflicts</button>`;
+    legend.appendChild(left); legend.appendChild(right);
+    viewArea.appendChild(legend);
+    document.getElementById('exportViewJson').addEventListener('click', ()=>{ const v = state.sessions.filter(s => state.activeCollegeId==='all'?true:s.collegeId===state.activeCollegeId); downloadJson(v,'timetable-view.json'); });
+    document.getElementById('detectConflicts').addEventListener('click', ()=>{ showDisputes(); });
+  }
+
+  // Staff summary
+  function showStaffSummary(){
+    viewArea.dataset.view='staff-summary';
+    viewArea.innerHTML='';
+    const container = document.createElement('div'); container.className='timetable';
+    const header = document.createElement('div'); header.style.display='flex'; header.style.justifyContent='space-between'; header.style.alignItems='center'; header.style.marginBottom='8px';
+    header.innerHTML = `<div><strong>Staff Summary</strong><div class="inline-muted">Sessions grouped by teacher</div></div><div><button class="btn small" id="printStaff">Print</button></div>`;
+    container.appendChild(header);
+    const list = document.createElement('div'); list.className='staff-list';
+    const teachersToShow = state.teachers;
+    teachersToShow.forEach(t=>{
+      const card = document.createElement('div'); card.className='teacher-card';
+      const left = document.createElement('div'); left.innerHTML = `<strong>${t.name}</strong>`;
+      const right = document.createElement('div'); right.className='sessions';
+      const sessions = state.sessions.filter(s=>s.teacherId===t.id && (state.activeCollegeId==='all'?true:s.collegeId===state.activeCollegeId));
+      if(sessions.length===0) right.innerHTML = `<div class="inline-muted">No sessions</div>`;
+      else sessions.forEach(s=>{
+        const badge = document.createElement('div'); badge.className='badge'; badge.textContent = `${fmtTime(s.start)} ${s.day} · ${s.duration}m`;
+        badge.title = s.title; right.appendChild(badge);
+      });
+      card.appendChild(left); card.appendChild(right);
+      list.appendChild(card);
+    });
+    container.appendChild(list);
+    viewArea.appendChild(container);
+    document.getElementById('printStaff').addEventListener('click', ()=>openPrintWindow('teachers'));
+  }
+
+  // Dispute detection
+  function detectConflicts(){
+    const conflicts = [];
+    const sessions = state.sessions.filter(s => state.activeCollegeId==='all'?true:s.collegeId===state.activeCollegeId);
+    const byTeacherDay = {};
+    sessions.forEach(s=>{
+      if(!s.teacherId) return;
+      const key = s.teacherId+'|'+s.day;
+      byTeacherDay[key] = byTeacherDay[key] || [];
+      byTeacherDay[key].push(s);
+    });
+    Object.values(byTeacherDay).forEach(arr=>{
+      arr.sort((a,b)=>a.start-b.start);
+      for(let i=0;i<arr.length;i++){
+        for(let j=i+1;j<arr.length;j++){
+          const a = arr[i], b = arr[j];
+          if(a.start + a.duration > b.start){
+            conflicts.push({a,b,teacher:find(state.teachers,a.teacherId)});
+          }
+        }
+      }
+    });
+    return conflicts;
+  }
+
+  function showDisputes(){
+    viewArea.dataset.view='disputes';
+    viewArea.innerHTML='';
+    const conflicts = detectConflicts();
+    const container = document.createElement('div'); container.className='timetable';
+    container.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>Dispute Log</strong><div class="inline-muted">Overlapping assignments and conflicts</div></div><div><button class="btn small" id="resolveAll">Auto-resolve?</button></div></div>`;
+    if(conflicts.length===0){
+      container.appendChild(Object.assign(document.createElement('div'),{className:'empty-message',textContent:'No conflicts detected.'}));
+    } else {
+      const list = document.createElement('div'); list.className='log';
+      conflicts.forEach(c=>{
+        const el = document.createElement('div'); el.className='log-item';
+        el.innerHTML = `<div><strong>Teacher:</strong> ${(c.teacher||{name:'Unknown'}).name}</div>
+          <div style="margin-top:6px"><strong>Conflict:</strong> ${escapeHtml(c.a.title)} (${fmtTime(c.a.start)} ${c.a.day}) overlaps ${escapeHtml(c.b.title)} (${fmtTime(c.b.start)} ${c.b.day})</div>
+          <div style="margin-top:8px"><button class="btn small" data-a="${c.a.id}" data-b="${c.b.id}">Delete B</button> <button class="btn ghost small" data-a="${c.a.id}" data-b="${c.b.id}">Delete A</button></div>`;
+        list.appendChild(el);
+      });
+      container.appendChild(list);
+      list.querySelectorAll('button').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const a = b.dataset.a, bb = b.dataset.b;
+          if(b.textContent.includes('Delete B')) state.sessions = state.sessions.filter(s=>s.id!==bb);
+          else state.sessions = state.sessions.filter(s=>s.id!==a);
+          saveState();
+        });
+      });
+    }
+    viewArea.appendChild(container);
+    document.getElementById('resolveAll').addEventListener('click', ()=>{
+      if(!confirm('This will remove the second session of each conflict (may lose data). Proceed?')) return;
+      const conflicts = detectConflicts();
+      const toRemove = new Set(conflicts.map(c=>c.b.id));
+      state.sessions = state.sessions.filter(s=>!toRemove.has(s.id));
+      saveState();
+    });
+  }
+
+  // Print / PDF window
+  function openPrintWindow(mode='courses'){
+    let html=`<html><head><title>Print View</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:20px;color:#222}h1{margin-top:0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #dedede;padding:8px;text-align:left}</style></head><body>`;
+    if(mode==='courses'){
+      html += `<h1>Courses</h1><table><tr><th>Course</th><th>Code</th><th>Subjects</th></tr>`;
+      state.courses.forEach(c=>{
+        const subs = state.subjects.filter(s=>s.courseId===c.id).map(s=>s.name).join(', ');
+        html += `<tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.code||'')}</td><td>${escapeHtml(subs)}</td></tr>`;
+      });
+      html += `</table>`;
+    } else if(mode==='teachers'){
+      html += `<h1>Teachers</h1><table><tr><th>Teacher</th><th>Sessions</th></tr>`;
+      state.teachers.forEach(t=>{
+        const sessions = state.sessions.filter(s=>s.teacherId===t.id && (state.activeCollegeId==='all'?true:s.collegeId===state.activeCollegeId)).map(s=>`${escapeHtml(s.title)} (${s.day} ${fmtTime(s.start)})`).join('<br>');
+        html += `<tr><td>${escapeHtml(t.name)}</td><td>${sessions}</td></tr>`;
+      });
+      html += `</table>`;
+    } else {
+      html += `<h1>Timetable</h1>`;
+      const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      html += `<table><tr><th>Time</th>`+days.map(d=>`<th>${d}</th>`).join('')+`</tr>`;
+      const start = 8*60, end=18*60, step=60;
+      for(let t=start;t<end;t+=step){
+        html += `<tr><td>${fmtTime(t)}</td>`;
+        days.forEach(day=>{
+          const cellSessions = state.sessions.filter(s => s.day===day && s.start>=t && s.start < t+step && (state.activeCollegeId==='all'?true:s.collegeId===state.activeCollegeId));
+          html += `<td>${cellSessions.map(s=>escapeHtml(s.title)+ ' <small>(' + (find(state.teachers,s.teacherId)||{name:'No teacher'}).name + ')</small>').join('<br>')}</td>`;
+        });
+        html += '</tr>';
+      }
+      html += `</table>`;
+    }
+    html += `<script>window.onload=function(){window.print(); setTimeout(()=>window.close(),1000);};</script></body></html>`;
+    const w = window.open('', '_blank');
+    if(!w) return alert('Popup blocked. Allow popups for this site to print to PDF.');
+    w.document.write(html); w.document.close();
+  }
+
+  // Export / Import
+  function exportData(){
+    const data = JSON.stringify(state,null,2);
+    downloadFile('tt-data.json', data);
+  }
+  function downloadFile(filename, content){
+    const blob = new Blob([content], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+  function downloadJson(obj, filename){
+    downloadFile(filename, JSON.stringify(obj,null,2));
+  }
+  function handleImportFile(e){
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev=>{
+      try{
+        const data = JSON.parse(ev.target.result);
+        if(!confirm('Importing will replace current data. Proceed?')) return;
+        state = Object.assign({}, defaultState, data);
+        saveState();
+        closeModal();
+      }catch(err){ alert('Invalid JSON'); }
+    };
+    reader.readAsText(f);
+    importFile.value='';
+  }
+
+  // Sample data loader
+  function loadSampleData(){
+    if(!confirm('Load sample data? This will append sample colleges and sessions.')) return;
+    const c1 = {id:uid('college'),name:'TAFE Campus A',color:'#0052a3'};
+    const c2 = {id:uid('college'),name:'Harbor College',color:'#1f7bbf'};
+    state.colleges.push(c1,c2);
+    state.teachers.push({id:uid('t'),'name':'Alice Smith'},{id:uid('t'),'name':'Bob Johnson'},{id:uid('t'),'name':'Carol Lee'});
+    state.courses.push({id:uid('c'),name:'Diploma of IT',code:'DIT101'},{id:uid('c'),name:'Certificate III in Cookery',code:'COOK3'});
+    state.subjects.push({id:uid('sub'),name:'Programming 101',courseId:state.courses[0].id},{id:uid('sub'),name:'Front of House',courseId:state.courses[1].id});
+    state.sessions.push(
+      {id:uid('sess'),title:'Programming Lab',collegeId:c1.id,courseId:state.courses[0].id,subjectId:state.subjects[0].id,teacherId:state.teachers[0].id,day:'Mon',start:9*60,duration:120,color:'#1b7a7e'},
+      {id:uid('sess'),title:'Theory',collegeId:c1.id,courseId:state.courses[0].id,subjectId:state.subjects[0].id,teacherId:state.teachers[1].id,day:'Tue',start:10*60,duration:90,color:'#0052a3'},
+      {id:uid('sess'),title:'Kitchen Practical',collegeId:c2.id,courseId:state.courses[1].id,subjectId:state.subjects[1].id,teacherId:state.teachers[2].id,day:'Mon',start:11*60,duration:120,color:'#d4845c'}
+    );
+    state.activeCollegeId = c1.id;
+    saveState();
+  }
+
+  // Clear all
+  function clearAll(){
+    if(!confirm('Clear ALL data (localStorage)?')) return;
+    state = JSON.parse(JSON.stringify(defaultState));
+    state.colleges = [];
+    ensureAtLeastOneCollege();
+    saveState();
+  }
+
+  // Tasks indicator
+  function renderTasksIndicator(){
+    themeBtn.textContent = 'Theme';
+  }
+
+  // Utilities
+  function escapeHtml(s){ if(!s) return ''; return (''+s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+
+  window.__tt = {state, saveState, openManageColleges, openManageTeachers, openManageCourses, openManageSubjects, openSessionModal, showTimetable, showStaffSummary, showDisputes};
+
+})();
+</script>
+</body>
+</html>
